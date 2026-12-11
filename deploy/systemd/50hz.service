@@ -1,0 +1,104 @@
+# systemd unit for the 50 Hz game server.
+# Install with scripts/install.sh (see docs/INSTALL.md and docs/SECURITY.md).
+# Check the exposure score with:  systemd-analyze security 50hz.service
+#
+# Defence in depth: systemd confines the process from the outside; the
+# binary then confines itself again from the inside (Landlock, seccomp,
+# no_new_privs, capability drop) once its sockets are open.
+[Unit]
+Description=50 Hz - keep the grid in balance (web game server)
+Documentation=file:///usr/local/share/doc/50hz/USAGE.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/bin/50hz -config /etc/50hz/config.json -check-config
+ExecStart=/usr/local/bin/50hz -config /etc/50hz/config.json
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=20s
+
+# --- identity -----------------------------------------------------------------
+# A static system user (created by install.sh) keeps the high-score file owned
+# by a stable uid. DynamicUser=yes works too if you prefer.
+User=50hz
+Group=50hz
+StateDirectory=50hz
+StateDirectoryMode=0700
+ConfigurationDirectory=50hz
+ConfigurationDirectoryMode=0750
+UMask=0077
+
+# --- capabilities -------------------------------------------------------------
+# None by default (port 8050). To listen on 80/443 directly, uncomment the two
+# lines below and set PrivateUsers=no; the server drops the capability itself
+# right after binding.
+CapabilityBoundingSet=
+AmbientCapabilities=
+#CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+SecureBits=noroot-locked
+
+# --- file system --------------------------------------------------------------
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectProc=invisible
+ProcSubset=pid
+ReadWritePaths=/var/lib/50hz
+ReadOnlyPaths=-/etc/50hz
+InaccessiblePaths=-/root -/boot -/media -/mnt -/srv -/opt
+TemporaryFileSystem=/var/cache /var/log /var/spool
+NoExecPaths=/
+ExecPaths=/usr/local/bin/50hz
+
+# --- kernel -------------------------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+KeyringMode=private
+PrivateUsers=yes
+PrivateIPC=yes
+
+# --- namespaces / network -----------------------------------------------------
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressAllow=any
+# Only the game port (and the optional HTTP redirect port) may be bound.
+# Adapt these when you change "port" or "httpRedirectPort".
+SocketBindDeny=any
+SocketBindAllow=tcp:8050
+SocketBindAllow=tcp:80
+SocketBindAllow=tcp:443
+
+# --- system calls -------------------------------------------------------------
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @cpu-emulation @obsolete @raw-io @reboot @swap @module @clock @resources
+# re-allow what the built-in sandbox needs to confine itself further
+SystemCallFilter=capset prctl seccomp landlock_create_ruleset landlock_add_rule landlock_restrict_self
+SystemCallErrorNumber=EPERM
+
+# --- resources ----------------------------------------------------------------
+LimitNOFILE=4096
+LimitCORE=0
+TasksMax=64
+MemoryMax=256M
+MemoryHigh=192M
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

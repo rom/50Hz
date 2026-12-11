@@ -1,0 +1,89 @@
+# SELinux policy module for the 50 Hz game server.
+# Build & install: deploy/selinux/build.sh   (needs selinux-policy-devel)
+#
+# One confined domain, fiftyhz_t. The server may:
+#   - bind its own port (fiftyhz_port_t, default 8050) and http_port_t (80/443)
+#   - read its configuration and TLS certificates
+#   - read and write its state directory (high scores)
+# It may NOT execute anything, connect anywhere, or read other state.
+policy_module(fiftyhz, 1.0.0)
+
+########################################
+# Declarations
+########################################
+
+type fiftyhz_t;
+type fiftyhz_exec_t;
+init_daemon_domain(fiftyhz_t, fiftyhz_exec_t)
+
+type fiftyhz_etc_t;
+files_config_file(fiftyhz_etc_t)
+
+type fiftyhz_cert_t;
+files_type(fiftyhz_cert_t)
+
+type fiftyhz_var_lib_t;
+files_type(fiftyhz_var_lib_t)
+
+# ACME HTTP-01 challenge directory (written by certbot, read by 50hz)
+type fiftyhz_acme_t;
+files_type(fiftyhz_acme_t)
+
+#   semanage port -a -t fiftyhz_port_t -p tcp 8050
+type fiftyhz_port_t;
+corenet_port(fiftyhz_port_t)
+
+type fiftyhz_unit_file_t;
+systemd_unit_file(fiftyhz_unit_file_t)
+
+########################################
+# Policy
+########################################
+
+allow fiftyhz_t self:process { signal_perms getsched setcap getcap };
+allow fiftyhz_t self:capability { net_bind_service setpcap setuid setgid };
+dontaudit fiftyhz_t self:capability { dac_override dac_read_search sys_admin };
+allow fiftyhz_t self:fifo_file rw_fifo_file_perms;
+allow fiftyhz_t self:tcp_socket create_stream_socket_perms;
+allow fiftyhz_t self:unix_dgram_socket create_socket_perms;
+
+corenet_tcp_bind_generic_node(fiftyhz_t)
+allow fiftyhz_t fiftyhz_port_t:tcp_socket name_bind;
+corenet_tcp_bind_http_port(fiftyhz_t)
+corenet_sendrecv_all_client_packets(fiftyhz_t)
+
+read_files_pattern(fiftyhz_t, fiftyhz_etc_t, fiftyhz_etc_t)
+list_dirs_pattern(fiftyhz_t, fiftyhz_etc_t, fiftyhz_etc_t)
+read_files_pattern(fiftyhz_t, fiftyhz_cert_t, fiftyhz_cert_t)
+read_lnk_files_pattern(fiftyhz_t, fiftyhz_cert_t, fiftyhz_cert_t)
+list_dirs_pattern(fiftyhz_t, fiftyhz_cert_t, fiftyhz_cert_t)
+read_files_pattern(fiftyhz_t, fiftyhz_acme_t, fiftyhz_acme_t)
+list_dirs_pattern(fiftyhz_t, fiftyhz_acme_t, fiftyhz_acme_t)
+manage_files_pattern(fiftyhz_t, fiftyhz_var_lib_t, fiftyhz_var_lib_t)
+manage_dirs_pattern(fiftyhz_t, fiftyhz_var_lib_t, fiftyhz_var_lib_t)
+files_var_lib_filetrans(fiftyhz_t, fiftyhz_var_lib_t, { dir file })
+
+allow fiftyhz_t fiftyhz_exec_t:file { map read open getattr execute_no_trans };
+
+kernel_read_system_state(fiftyhz_t)
+kernel_read_kernel_sysctls(fiftyhz_t)
+dev_read_urand(fiftyhz_t)
+dev_read_rand(fiftyhz_t)
+dev_rw_null(fiftyhz_t)
+files_read_etc_files(fiftyhz_t)
+miscfiles_read_localization(fiftyhz_t)
+logging_send_syslog_msg(fiftyhz_t)
+fs_getattr_all_fs(fiftyhz_t)
+auth_read_passwd(fiftyhz_t)
+
+optional_policy(`
+	miscfiles_read_generic_certs(fiftyhz_t)
+')
+optional_policy(`
+	# certbot --webroot writes the challenge files
+	gen_require(`
+		type certbot_t;
+	')
+	manage_files_pattern(certbot_t, fiftyhz_acme_t, fiftyhz_acme_t)
+	manage_dirs_pattern(certbot_t, fiftyhz_acme_t, fiftyhz_acme_t)
+')

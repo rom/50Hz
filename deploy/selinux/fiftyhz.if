@@ -1,0 +1,16 @@
+## <summary>50 Hz web game server.</summary>
+
+########################################
+## <summary>
+##	Read the 50 Hz configuration.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`fiftyhz_read_config',`
+	gen_require(`
+		type fiftyhz_etc_t;
+	')
+	read_files_pattern($1, fiftyhz_etc_t, fiftyhz_etc_t)
+')
