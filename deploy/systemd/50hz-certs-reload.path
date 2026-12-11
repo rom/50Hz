@@ -1,0 +1,11 @@
+# Reloads 50 Hz when its TLS certificate changes (for example after a Let's
+# Encrypt renewal). Enable with:  systemctl enable --now 50hz-certs-reload.path
+[Unit]
+Description=Watch the 50 Hz TLS certificate for changes
+
+[Path]
+PathChanged=/etc/50hz/tls/fullchain.pem
+Unit=50hz-certs-reload.service
+
+[Install]
+WantedBy=multi-user.target

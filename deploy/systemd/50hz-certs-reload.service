@@ -1,0 +1,6 @@
+[Unit]
+Description=Reload the 50 Hz TLS certificate
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl reload 50hz.service

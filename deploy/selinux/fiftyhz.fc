@@ -1,0 +1,8 @@
+/usr/local/bin/50hz                    --  gen_context(system_u:object_r:fiftyhz_exec_t,s0)
+/etc/50hz(/.*)?                            gen_context(system_u:object_r:fiftyhz_etc_t,s0)
+/etc/50hz/tls(/.*)?                        gen_context(system_u:object_r:fiftyhz_cert_t,s0)
+/var/lib/50hz(/.*)?                        gen_context(system_u:object_r:fiftyhz_var_lib_t,s0)
+/var/lib/private/50hz(/.*)?                gen_context(system_u:object_r:fiftyhz_var_lib_t,s0)
+/var/www/50hz-acme(/.*)?                   gen_context(system_u:object_r:fiftyhz_acme_t,s0)
+/usr/lib/systemd/system/50hz.*         --  gen_context(system_u:object_r:fiftyhz_unit_file_t,s0)
+/etc/systemd/system/50hz.*             --  gen_context(system_u:object_r:fiftyhz_unit_file_t,s0)

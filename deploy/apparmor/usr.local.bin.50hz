@@ -1,0 +1,43 @@
+# AppArmor profile for the 50 Hz game server (Debian/Ubuntu/SUSE).
+# Install:  sudo cp deploy/apparmor/usr.local.bin.50hz /etc/apparmor.d/
+#           sudo apparmor_parser -r /etc/apparmor.d/usr.local.bin.50hz
+abi <abi/3.0>,
+include <tunables/global>
+
+profile 50hz /usr/local/bin/50hz flags=(enforce) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  capability net_bind_service,
+  capability setpcap,
+  capability setuid,
+  capability setgid,
+
+  network inet stream,
+  network inet6 stream,
+  network unix dgram,
+  signal (receive) peer=unconfined,
+
+  /usr/local/bin/50hz mr,
+  /etc/50hz/ r,
+  /etc/50hz/** r,
+  /etc/letsencrypt/live/** r,
+  /etc/letsencrypt/archive/** r,
+  /var/www/50hz-acme/ r,
+  /var/www/50hz-acme/** r,
+  owner /var/lib/50hz/ rw,
+  owner /var/lib/50hz/** rwk,
+  owner /var/lib/private/50hz/ rw,
+  owner /var/lib/private/50hz/** rwk,
+  /etc/localtime r,
+  /usr/share/zoneinfo/** r,
+  /dev/null rw,
+  /proc/sys/net/core/somaxconn r,
+  /sys/kernel/mm/transparent_hugepage/hpage_pmd_size r,
+  owner /proc/@{pid}/** r,
+
+  deny /** x,
+  deny ptrace,
+  deny mount,
+  deny /proc/sys/kernel/** w,
+}

@@ -1,0 +1,50 @@
+{
+  "id": "50hz",
+  "title": "50 Hz",
+  "tagline": "Keep the grid in balance",
+  "description": "Run a Nordic power grid in real time: read the forecast lane, ramp hydro, fire batteries and keep the needle at 50.00 Hz through storms, cold snaps, hackers and four bosses across 40 levels.",
+  "genre": "Arcade strategy",
+  "color": "#2ee6a6",
+  "cover": "50hz.jpg",
+  "players": "1",
+  "tags": ["40 levels", "4 bosses", "6 difficulties", "rhythm"],
+  "command": "50hz",
+  "args": ["-listen", "{address}", "-port", "{port}", "-data-dir", "{data}", "-trust-proxy-headers=true"],
+  "healthPath": "/healthz",
+  "highScores": {
+    "paths": ["/api/scores?difficulty=all"],
+    "list": "entries",
+    "name": "name",
+    "score": "score",
+    "date": "date",
+    "detail": "difficulty",
+    "submitPath": "/api/scores"
+  },
+  "controls": [
+    { "keys": "1-9 / ← →", "action": "Select a plant" },
+    { "keys": "↑ ↓ (Shift: big steps)", "action": "Raise / lower output" },
+    { "keys": "E", "action": "Arm" },
+    { "keys": "Space", "action": "Fire armed plants" },
+    { "keys": "Z / X", "action": "Hand back / full output" },
+    { "keys": "Q", "action": "Security panel" },
+    { "keys": "Esc (hold: back to arcade)", "action": "Pause" }
+  ],
+  "keys": {
+    "up": "ArrowUp",
+    "down": "ArrowDown",
+    "left": "ArrowLeft",
+    "right": "ArrowRight",
+    "a": "Space",
+    "b": "Backspace",
+    "x": "KeyE",
+    "y": "KeyQ",
+    "start": "Escape",
+    "select": "KeyF"
+  },
+  "nativeGamepad": true,
+  "source": {
+    "repo": "https://github.com/rom/50Hz",
+    "build": "make build",
+    "install": ["bin/50hz:50hz"]
+  }
+}

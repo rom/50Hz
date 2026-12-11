@@ -1,0 +1,11 @@
+{
+  "name": "50 Hz",
+  "short_name": "50 Hz",
+  "description": "Keep the national grid at 50.00 Hz.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#08111c",
+  "theme_color": "#08111c",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
