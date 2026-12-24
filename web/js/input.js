@@ -50,6 +50,7 @@ export class Input {
   }
 
   #key(e, down) {
+    if (['Enter', 'NumpadEnter', 'Space'].includes(e.code) && e.target?.closest?.('#lang-flags')) return; // presses the flag
     const tag = (e.target && e.target.tagName) || '';
     const typing = tag === 'INPUT' && e.target.type === 'text';
     if (this.capture && down) {

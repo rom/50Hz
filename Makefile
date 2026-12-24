@@ -8,15 +8,19 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 # available in cgo-free binaries. The result is a fully static executable.
 export CGO_ENABLED=0
 
-.PHONY: all build test vet run dev certs install uninstall simcheck cover clean
+.PHONY: all build test vet i18n-check run dev certs install uninstall simcheck cover clean
 
 all: build
 
 build:
 	go build $(GOFLAGS) -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/50hz
 
-test: vet
+test: vet i18n-check
 	go test ./...
+
+# every text has a Swedish translation (needs node)
+i18n-check:
+	node --test tools/i18n.test.mjs
 
 vet:
 	go vet ./...

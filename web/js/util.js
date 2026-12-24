@@ -1,5 +1,7 @@
 // Small helpers shared by every module.
 
+import { lang, locale } from './i18n.js';
+
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (t) => t * t * (3 - 2 * t);
@@ -35,16 +37,18 @@ export function interp(pts, t) {
   return pts[pts.length - 1].mw;
 }
 
-export const fmtMW = (v) => `${Math.round(v).toLocaleString('en-US')} MW`;
-export const fmtInt = (v) => Math.round(v).toLocaleString('en-US');
-export const fmtHz = (v) => (Number.isFinite(v) ? v.toFixed(2) : '--.--');
+export const fmtMW = (v) => `${Math.round(v).toLocaleString(locale())} MW`;
+export const fmtInt = (v) => Math.round(v).toLocaleString(locale());
+/** A decimal number: all its digits, or n of them after the point. */
+export const fmtDec = (v, n) => (n == null ? String(v) : v.toFixed(n)).replace('.', lang() === 'sv' ? ',' : '.');
+export const fmtHz = (v) => (Number.isFinite(v) ? fmtDec(v, 2) : '--.--');
 export function fmtClock(min) {
   const m = ((Math.floor(min) % 1440) + 1440) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 export function fmtMoney(k) {
-  if (Math.abs(k) >= 1000) return `€${(k / 1000).toFixed(2)}M`;
-  return `€${Math.round(k)}k`;
+  if (Math.abs(k) >= 1000) return lang() === 'sv' ? `${fmtDec(k / 1000, 2)} M€` : `€${(k / 1000).toFixed(2)}M`;
+  return lang() === 'sv' ? `${Math.round(k)} k€` : `€${Math.round(k)}k`;
 }
 
 // DOM builder: h('div.panel.pad', {onclick}, child, ...). Text children are

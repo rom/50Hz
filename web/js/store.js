@@ -1,33 +1,35 @@
 // Settings and player profile, kept in localStorage.
 
+import { N_, t } from './i18n.js';
+
 const SETTINGS_KEY = '50hz.settings.v1';
 const PROFILE_KEY = '50hz.profile.v1';
 
 // Rebindable actions: [id, label, default primary, default secondary]
 export const ACTIONS = [
-  ['up', 'Raise output', 'ArrowUp', 'KeyW'],
-  ['down', 'Lower output', 'ArrowDown', 'KeyS'],
-  ['left', 'Previous resource', 'ArrowLeft', 'KeyA'],
-  ['right', 'Next resource', 'ArrowRight', 'KeyD'],
-  ['fire', 'Fire armed resources', 'Space', ''],
-  ['arm', 'Arm / disarm', 'KeyE', 'KeyR'],
-  ['zero', 'Hand back (set to zero)', 'KeyZ', 'Backspace'],
-  ['max', 'Full output', 'KeyX', ''],
-  ['security', 'Security panel', 'KeyQ', 'Tab'],
-  ['ff', 'Fast forward', 'KeyF', ''],
-  ['pause', 'Pause', 'Escape', 'KeyP'],
-  ['coarse', 'Big steps (hold)', 'ShiftLeft', 'ShiftRight'],
+  ['up', N_('Raise output'), 'ArrowUp', 'KeyW'],
+  ['down', N_('Lower output'), 'ArrowDown', 'KeyS'],
+  ['left', N_('Previous resource'), 'ArrowLeft', 'KeyA'],
+  ['right', N_('Next resource'), 'ArrowRight', 'KeyD'],
+  ['fire', N_('Fire armed resources'), 'Space', ''],
+  ['arm', N_('Arm / disarm'), 'KeyE', 'KeyR'],
+  ['zero', N_('Hand back (set to zero)'), 'KeyZ', 'Backspace'],
+  ['max', N_('Full output'), 'KeyX', ''],
+  ['security', N_('Security panel'), 'KeyQ', 'Tab'],
+  ['ff', N_('Fast forward'), 'KeyF', ''],
+  ['pause', N_('Pause'), 'Escape', 'KeyP'],
+  ['coarse', N_('Big steps (hold)'), 'ShiftLeft', 'ShiftRight'],
 ];
 
 export const KEY_NAMES = {
-  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Escape: 'Esc', Enter: 'Enter',
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: N_('Space'), Escape: 'Esc', Enter: 'Enter',
   ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl', AltLeft: 'Alt', Tab: 'Tab',
   Backspace: '⌫', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'",
   Comma: ',', Period: '.', Slash: '/', Backslash: '\\',
 };
 export function keyName(code) {
   if (!code) return '—';
-  if (KEY_NAMES[code]) return KEY_NAMES[code];
+  if (KEY_NAMES[code]) return t(KEY_NAMES[code]);
   let m = /^Key([A-Z])$/.exec(code);
   if (m) return m[1];
   m = /^Digit([0-9])$/.exec(code);
@@ -49,6 +51,7 @@ export function defaultSettings(cfg = {}) {
     ghost: true, gameSpeed: 1, trigger: 0.08, slowmo: true, radio: true, vibrate: true,
     keys,
     name: '',
+    lang: '', // en | sv | '' = as the browser
   };
 }
 
@@ -70,6 +73,9 @@ export function initStore(cfg) {
   profile = { ...defaultProfile(), ...(load(PROFILE_KEY) || {}) };
 }
 
+/** The chosen language, readable before the server's defaults arrive. */
+export const savedLang = () => load(SETTINGS_KEY)?.lang;
+
 export const getSettings = () => settings;
 export function setSetting(k, v) {
   settings[k] = v;
@@ -78,7 +84,7 @@ export function setSetting(k, v) {
 }
 export function onSettings(f) { listeners.add(f); return () => listeners.delete(f); }
 export function resetSettings(cfg) {
-  settings = defaultSettings(cfg);
+  settings = { ...defaultSettings(cfg), lang: settings.lang };
   save(SETTINGS_KEY, settings);
   listeners.forEach((f) => f('*'));
 }
@@ -86,9 +92,9 @@ export function resetSettings(cfg) {
 // ---------------------------------------------------------------- profile
 
 export const RANKS = [
-  [0, 'Trainee'], [600, 'Junior Operator'], [2000, 'Operator'], [4500, 'Senior Operator'],
-  [8000, 'Shift Lead'], [13000, 'Control Room Chief'], [20000, 'Grid Master'], [30000, 'Frequency Wizard'],
-  [45000, 'Keeper of the Hum'], [65000, 'Legend of 50 Hz'],
+  [0, N_('Trainee')], [600, N_('Junior Operator')], [2000, N_('Operator')], [4500, N_('Senior Operator')],
+  [8000, N_('Shift Lead')], [13000, N_('Control Room Chief')], [20000, N_('Grid Master')], [30000, N_('Frequency Wizard')],
+  [45000, N_('Keeper of the Hum')], [65000, N_('Legend of 50 Hz')],
 ];
 
 function defaultProfile() {

@@ -7,6 +7,10 @@
 // where E is the kinetic energy of everything spinning (MW·s).
 
 import { clamp, interp, rng, smooth } from './util.js';
+import { N_ } from './i18n.js';
+
+// Texts leave the simulation in English, as a string or { text, p }; text.js
+// shows them in the player's language.
 
 export const F0 = 50;
 export const DT = 0.05; // 20 Hz fixed step
@@ -338,7 +342,7 @@ export class Sim {
   fireAll() {
     let n = 0;
     for (const r of this.controls) if (r.armed) { this.fire(r); n++; }
-    if (!n) this.emit('toast', { text: 'Nothing is armed' });
+    if (!n) this.emit('toast', { text: N_('Nothing is armed') });
   }
 
   toggleTrust(i) {
@@ -357,7 +361,7 @@ export class Sim {
     if (!hits.length) {
       this.stats.falseAlarms++;
       this.stats.cost += 15;
-      this.emit('radio', { who: 'SOC', text: 'False alarm: nothing matches that countermeasure. That cost us.' });
+      this.emit('radio', { who: N_('SOC'), text: N_('False alarm: nothing matches that countermeasure. That cost us.') });
       this.emit('sfx', { name: 'deny' });
       if (action === 'cutoff') this.#cutRemote();
       if (action === 'block') this.#shedRegion(150, 15);
@@ -384,13 +388,13 @@ export class Sim {
     const h = this.byId.hydro;
     if (h) {
       h.lost += Math.round(h.cap * 0.1);
-      this.emit('radio', { who: 'SOC', text: 'Substation cut from the network. Hydro loses 10% of its capacity.' });
+      this.emit('radio', { who: N_('SOC'), text: N_('Substation cut from the network. Hydro loses 10% of its capacity.') });
     }
   }
 
   #shedRegion(mw, secs) {
     this.losses.push({ mw: -mw, until: this.t + secs, restore: 2, kind: 'load' });
-    this.emit('radio', { who: 'SOC', text: `Botnet region taken offline: ${mw} MW of customers dark for a moment.` });
+    this.emit('radio', { who: 'SOC', text: { text: N_('Botnet region taken offline: {mw} MW of customers dark for a moment.'), p: { mw } } });
   }
 
   #foil(a) {
@@ -401,7 +405,7 @@ export class Sim {
     this.stats.maxCombo = Math.max(this.stats.maxCombo, this.stats.combo);
     const pts = this.scoring.foiled * this.#comboMult();
     this.stats.events += pts;
-    this.emit('grade', { grade: 'foiled', label: 'ATTACK FOILED', points: Math.round(pts) });
+    this.emit('grade', { grade: 'foiled', label: N_('ATTACK FOILED'), points: Math.round(pts) });
     this.emit('sfx', { name: 'foiled' });
     this.#damageBoss(14);
     for (const s of this.sensors) {
@@ -445,13 +449,13 @@ export class Sim {
 
     if (!Number.isFinite(this.f)) this.f = 47;
     if (this.f < 47.5 || this.f > 52.5) {
-      this.reason = this.f < 47.5 ? 'Under-frequency collapse: generators tripped to protect themselves.' : 'Over-frequency: generators tripped on overspeed.';
+      this.reason = this.f < 47.5 ? N_('Under-frequency collapse: generators tripped to protect themselves.') : N_('Over-frequency: generators tripped on overspeed.');
       this.#end(false, 2.5, 'blackout');
       return;
     }
     if (t >= this.dur) {
       if (this.boss && this.boss.hp > 0) {
-        this.reason = `${this.boss.name} escaped. Keep the needle green and land clean hits to wear it down.`;
+        this.reason = { text: N_('{name} escaped. Keep the needle green and land clean hits to wear it down.'), p: { name: this.boss.name } };
         this.#end(false, 1.5, 'escaped');
       } else {
         this.#end(true, 1.5, 'clear');
@@ -501,7 +505,9 @@ export class Sim {
           r.set = 0;
           r.armed = null;
           this.emit('trip', { mw: lostMW, label: e.label });
-          this.emit('radio', { who: 'Market', text: `${e.label}. Interconnector at zero${e.dur ? ` for ${Math.round(e.dur * this.level.clockRate)} minutes` : ''}.` });
+          this.emit('radio', { who: 'Market', text: e.dur
+            ? { text: N_('{label}. Interconnector at zero for {n} minutes.'), p: { label: e.label, n: Math.round(e.dur * this.level.clockRate) } }
+            : { text: N_('{label}. Interconnector at zero.'), p: { label: e.label } } });
         }
         break;
       }
@@ -672,7 +678,7 @@ export class Sim {
       if (t >= e.nextPulse && t <= e.at + e.dur) {
         e.nextPulse = t + (e.period || 12);
         this.losses.push({ mw: e.mw, until: t + (e.period || 12) * 0.6, restore: 1.5 });
-        this.emit('trip', { mw: e.mw, label: 'Breaker opened remotely' });
+        this.emit('trip', { mw: e.mw, label: N_('Breaker opened remotely') });
         this.emit('sfx', { name: 'breaker' });
       }
     }
@@ -762,7 +768,7 @@ export class Sim {
       return;
     }
     if (r.id === 'import' && r.refused) {
-      if (t >= r.refuseUntil) { r.refused = false; this.emit('radio', { who: 'Market', text: 'Interconnector available again.' }); }
+      if (t >= r.refuseUntil) { r.refused = false; this.emit('radio', { who: N_('Market'), text: N_('Interconnector available again.') }); }
       else { r.out = r.reported = 0; r.state = 'refused'; return; }
     }
 
@@ -802,7 +808,7 @@ export class Sim {
           if (t < r.failUntil) {
             r.state = 'cold';
             r.set = 0;
-            this.emit('radio', { who: 'Gas plant', text: 'Turbine failed to start! You pressed the button and nothing happened.' });
+            this.emit('radio', { who: N_('Gas plant'), text: N_('Turbine failed to start! You pressed the button and nothing happened.') });
             this.emit('sfx', { name: 'deny' });
           } else {
             r.state = 'running';
@@ -843,10 +849,10 @@ export class Sim {
             r.state = 'optout';
             r.timer = t + 20;
             r.set = 0;
-            this.emit('radio', { who: 'Berit', text: 'Households are opting out of demand response. Goodwill is gone for now.' });
+            this.emit('radio', { who: N_('Berit'), text: N_('Households are opting out of demand response. Goodwill is gone for now.') });
           } else {
             r.state = 'empty';
-            this.emit('radio', { who: 'Berit', text: `${r.name} is empty.` });
+            this.emit('radio', { who: 'Berit', text: { text: N_('{name} is empty.'), p: { name: r.name } } });
           }
         }
       } else if (r.state === 'empty' && r.energy > r.energyMax * 0.05) r.state = 'ok';
@@ -878,7 +884,7 @@ export class Sim {
         for (let i = this.shedBlocks.length - 1; i >= 0; i--) {
           if (this.shedBlocks[i] && !this.shedBlocks[i].restoring) {
             this.shedBlocks[i].restoring = true;
-            this.emit('radio', { who: 'Region', text: 'Reconnecting a block of customers. Expect a dip.' });
+            this.emit('radio', { who: N_('Region'), text: N_('Reconnecting a block of customers. Expect a dip.') });
             break;
           }
         }
@@ -904,7 +910,7 @@ export class Sim {
       if (f > 50.5) {
         this.windTripped = Math.min(this.windTripped + 300 * dt, interp(this.level.wind, this.t) * 0.6);
         this.overTimer = 0;
-        if (!this.ofWarned) { this.ofWarned = true; this.emit('radio', { who: 'Region', text: 'Over-frequency! Wind farms disconnecting.' }); }
+        if (!this.ofWarned) { this.ofWarned = true; this.emit('radio', { who: N_('Region'), text: N_('Over-frequency! Wind farms disconnecting.') }); }
       } else if (f < 50.1) {
         this.overTimer += dt;
         if (this.overTimer > 8) this.windTripped = Math.max(0, this.windTripped - 100 * dt);
@@ -922,8 +928,8 @@ export class Sim {
         this.rocofTimer = 0;
         const mw = 300;
         this.losses.push({ mw, until: this.t + 20, restore: 6 });
-        this.emit('trip', { mw, label: 'RoCoF relays trip wind farms' });
-        this.emit('radio', { who: 'Region', text: 'Frequency moved too fast: RoCoF relays tripped 300 MW of wind.' });
+        this.emit('trip', { mw, label: N_('RoCoF relays trip wind farms') });
+        this.emit('radio', { who: N_('Region'), text: N_('Frequency moved too fast: RoCoF relays tripped 300 MW of wind.') });
         this.emit('sfx', { name: 'breaker' });
       }
     } else this.rocofTimer = 0;
@@ -939,7 +945,7 @@ export class Sim {
         s.attack = null;
         s.frozen = null;
         s.trusted = true;
-        this.emit('radio', { who: 'SOC', text: `Sensor ${s.name} patched and trusted again.` });
+        this.emit('radio', { who: 'SOC', text: { text: N_('Sensor {name} patched and trusted again.'), p: { name: s.name } } });
       }
       const a = s.attack;
       if (a && (a.done && !a.foiled)) { s.attack = null; s.frozen = null; }
@@ -1020,7 +1026,7 @@ export class Sim {
       if (!a.foiled && a.dur > 0 && t > a.at + a.dur) {
         a.done = true;
         this.stats.missed++;
-        this.emit('grade', { grade: 'missed', label: 'Attack not countered', points: 0 });
+        this.emit('grade', { grade: 'missed', label: N_('Attack not countered'), points: 0 });
         for (const r of this.res) {
           if (a.kind === 'setpoint' && r.id === a.target) { r.hacked = false; r.reported = r.out; }
           if (a.kind === 'ransom' && r.id === a.target) r.ransom = false;
@@ -1084,15 +1090,15 @@ export class Sim {
     const nStars = stars.filter(Boolean).length;
     const parts = [];
     const add = (label, v) => parts.push({ label, v: Math.round(v) });
-    add('Stability', st.stability);
-    add('Event hits', st.events);
-    if (won) add('Level cleared', sc.clearBonus);
-    if (won && nStars > 1) add(`Stars ×${nStars - 1}`, sc.starBonus * (nStars - 1));
-    if (won && this.boss && this.boss.hp <= 0) add(`${this.boss.name} defeated`, sc.bossBonus);
+    add(N_('Stability'), st.stability);
+    add(N_('Event hits'), st.events);
+    if (won) add(N_('Level cleared'), sc.clearBonus);
+    if (won && nStars > 1) add({ text: N_('Stars ×{n}'), p: { n: nStars - 1 } }, sc.starBonus * (nStars - 1));
+    if (won && this.boss && this.boss.hp <= 0) add({ text: N_('{name} defeated'), p: { name: this.boss.name } }, sc.bossBonus);
     const over = Math.max(0, st.cost - budget);
-    if (over > 0) add('Over budget', -over * 2);
-    if (st.co2 > 0) add('CO₂', -st.co2 * 0.05);
-    if (st.shedMWs > 0) add('Customers shed', -st.shedMWs / 3600 * 40);
+    if (over > 0) add(N_('Over budget'), -over * 2);
+    if (st.co2 > 0) add(N_('CO₂'), -st.co2 * 0.05);
+    if (st.shedMWs > 0) add(N_('Customers shed'), -st.shedMWs / 3600 * 40);
     let raw = parts.reduce((a, p) => a + p.v, 0);
     if (!won) raw = 0;
     const score = Math.max(0, Math.round(raw * this.diff.score));
@@ -1115,17 +1121,17 @@ export class Sim {
     const st = this.stats;
     const bat = this.byId.battery;
     if (!won) {
-      if (this.boss && this.boss.hp > 0 && this.f > 47.5 && this.f < 52.5) return `${this.boss.name} still had ${Math.round(this.boss.hp)} HP. More green time and cleaner hits wear it down faster.`;
-      if (bat && bat.energy < bat.energyMax * 0.1) return 'The battery was empty when it mattered: hand the load back to hydro or gas after each spike so it can recharge.';
-      if (this.f > F0) return 'Too much power: lower hydro, curtail wind and solar, or absorb with the battery and pumped hydro.';
+      if (this.boss && this.boss.hp > 0 && this.f > 47.5 && this.f < 52.5) return { text: N_('{name} still had {hp} HP. More green time and cleaner hits wear it down faster.'), p: { name: this.boss.name, hp: Math.round(this.boss.hp) } };
+      if (bat && bat.energy < bat.energyMax * 0.1) return N_('The battery was empty when it mattered: hand the load back to hydro or gas after each spike so it can recharge.');
+      if (this.f > F0) return N_('Too much power: lower hydro, curtail wind and solar, or absorb with the battery and pumped hydro.');
       const g = this.byId.gas;
-      if (g && g.state !== 'running' && g.cap > 0) return 'Gas was cold when the trip hit. Light it early at low output and it can follow fast.';
-      if (this.stats.missed > 0) return 'An attack went uncountered: open the security panel and act on the tell.';
-      return 'The fall outran your reserves. Arm the battery with a trigger so it fires by itself, and lead with hydro before forecast events.';
+      if (g && g.state !== 'running' && g.cap > 0) return N_('Gas was cold when the trip hit. Light it early at low output and it can follow fast.');
+      if (this.stats.missed > 0) return N_('An attack went uncountered: open the security panel and act on the tell.');
+      return N_('The fall outran your reserves. Arm the battery with a trigger so it fires by itself, and lead with hydro before forecast events.');
     }
-    if (st.grades.perfect >= st.grades.good + st.grades.wobble) return 'Textbook shift: you acted before the events, not after.';
-    if (st.cost > this.level.goals.budget * this.diff.budget) return 'Reliable but expensive: hand back from gas and imports to hydro sooner.';
-    if (st.green / Math.max(1, st.time) < this.level.goals.green) return 'You survived, but the needle drifted. Bring it back to 50.00 after each event to free the automatic reserve.';
-    return 'Solid shift. The lights stayed on and nobody noticed you exist. That is the job.';
+    if (st.grades.perfect >= st.grades.good + st.grades.wobble) return N_('Textbook shift: you acted before the events, not after.');
+    if (st.cost > this.level.goals.budget * this.diff.budget) return N_('Reliable but expensive: hand back from gas and imports to hydro sooner.');
+    if (st.green / Math.max(1, st.time) < this.level.goals.green) return N_('You survived, but the needle drifted. Bring it back to 50.00 after each event to free the automatic reserve.');
+    return N_('Solid shift. The lights stayed on and nobody noticed you exist. That is the job.');
   }
 }
