@@ -1,15 +1,18 @@
 // 50 Hz: boot, game loop and the glue between simulation, renderer,
 // audio, input and the DOM screens.
 
-import { clamp, fmtInt, sleep } from './util.js';
+import { clamp, fmtDec, fmtInt, sleep } from './util.js';
 import { applyTheme, theme } from './themes.js';
-import { initStore, getSettings, onSettings, getProfile, saveProfile, rankOf, recordBest, keyName, strengthBonus, staminaBonus } from './store.js';
+import { initStore, savedLang, setSetting, getSettings, onSettings, getProfile, saveProfile, rankOf, recordBest, keyName, strengthBonus, staminaBonus } from './store.js';
 import { Sim, DT, F0 } from './sim.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { UI } from './ui.js';
 import { arcade } from './arcade.js';
+import { N_, t, pickLang, setLang } from './i18n.js';
+import { mountFlags, showFlags } from './flags.js';
+import { say } from './text.js';
 
 class App {
   constructor() {
@@ -25,6 +28,7 @@ class App {
   }
 
   async boot() {
+    setLang(pickLang(savedLang())); // before the screens are made
     const bar = document.querySelector('#boot .boot-bar i');
     const prog = (p) => bar && bar.style.setProperty('width', `${Math.round(p * 100)}%`);
     prog(0.1);
@@ -39,6 +43,7 @@ class App {
     this.input.attach();
     this.renderer = new Renderer(document.getElementById('stage'), getSettings);
     this.ui = new UI(this);
+    mountFlags((code) => setSetting('lang', code));
     this.applySettings();
     onSettings(() => this.applySettings());
     try { await document.fonts.ready; } catch { /* */ }
@@ -50,7 +55,7 @@ class App {
     setTimeout(() => boot.remove(), 700);
     this.ui.title();
     this.last = performance.now();
-    requestAnimationFrame((t) => this.#frame(t));
+    requestAnimationFrame((now) => this.#frame(now));
   }
 
   async #json(url) {
@@ -188,7 +193,7 @@ class App {
 
   #toggleSecurity() {
     const sim = this.sim;
-    if (!sim.level.security) { this.ui.toast('No security operations on this shift'); return; }
+    if (!sim.level.security) { this.ui.toast(t('No security operations on this shift')); return; }
     sim.securityOpen = !sim.securityOpen;
     this.audio.sfx(sim.securityOpen ? 'confirm' : 'back');
   }
@@ -312,8 +317,8 @@ class App {
     this.ui.countdown(() => {
       this.mode = 'play';
       this.audio.humStart();
-      if (level.boss) this.ui.banner(level.boss.name, level.boss.title, level.boss.color);
-      else this.ui.banner(`${level.id}. ${level.name}`, level.date);
+      if (level.boss) this.ui.banner(t(level.boss.name), t(level.boss.title), level.boss.color);
+      else this.ui.banner(`${level.id}. ${t(level.name)}`, t(level.date));
       arcade.post('level', { level: level.id });
     });
   }
@@ -362,7 +367,7 @@ class App {
   }
 
   async submitScore(name, run) {
-    if (run.submitted) throw new Error('Score already submitted');
+    if (run.submitted) throw new Error(N_('Score already submitted'));
     const p = getProfile();
     const body = {
       name, score: Math.round(run.score), difficulty: run.diff, level: run.level, startLevel: run.startLevel,
@@ -370,7 +375,7 @@ class App {
     };
     const r = await fetch('api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || `Submission failed (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(j.error || t('Submission failed (HTTP {status})', { status: r.status }));
     run.submitted = true;
     arcade.post('score', { score: body.score });
     return j;
@@ -435,6 +440,8 @@ class App {
     if (sim && this.mode !== 'play' && this.mode !== 'paused' && this.mode !== 'countdown' && sim.state !== 'ending') {
       // debrief: keep the room alive but quiet
     }
+    const menu = this.ui.open && this.ui.current.name !== 'countdown';
+    showFlags(menu); // hidden during play
     const s = getSettings();
     const keys = {};
     for (const a of ['arm', 'fire', 'zero', 'max', 'security', 'ff']) keys[a] = keyName((s.keys[a] || [])[0]);
@@ -446,8 +453,9 @@ class App {
       keys,
       ff: this.ff,
       ghost: s.ghost,
+      menu,
     });
-    requestAnimationFrame((t) => this.#frame(t));
+    requestAnimationFrame((now) => this.#frame(now));
   }
 
   #tick(dt) {
@@ -510,14 +518,14 @@ class App {
     for (const m of msgs) {
       switch (m.type) {
         case 'sfx': this.audio.sfx(m.name); break;
-        case 'toast': this.ui.toast(m.text); break;
+        case 'toast': this.ui.toast(say(m.text)); break;
         case 'radio':
-          if (s.radio) { R.addRadio(m.who, this.fillKeys(m.text)); this.audio.sfx('radio'); }
+          if (s.radio) { R.addRadio(m.who, m.text); this.audio.sfx('radio'); }
           break;
         case 'grade': {
           const col = { perfect: T.good, good: T.accent, wobble: T.warn, shed: T.crit, foiled: T.accent2, missed: T.crit }[m.grade] || T.text;
-          const label = m.grade === 'foiled' ? 'FOILED' : m.grade === 'missed' ? 'MISSED' : m.grade.toUpperCase();
-          R.popup(label, col, m.grade === 'perfect' || m.grade === 'foiled', m.points ? `+${fmtInt(m.points)}${m.combo > 1 ? ` · combo ×${m.combo}` : ''}` : m.label || '');
+          const label = { perfect: N_('PERFECT'), good: N_('GOOD'), wobble: N_('WOBBLE'), shed: N_('SHED'), foiled: N_('FOILED'), missed: N_('MISSED') }[m.grade];
+          R.popup(label, col, m.grade === 'perfect' || m.grade === 'foiled', m.points ? () => `+${fmtInt(m.points)}${m.combo > 1 ? ' · ' + t('combo ×{n}', { n: m.combo }) : ''}` : m.label);
           if (m.grade === 'perfect' || m.grade === 'foiled') R.burst(c.x, c.y, col, 40, 1.2);
           this.audio.sfx(m.grade === 'missed' ? 'missed' : m.grade === 'shed' ? 'shed' : m.grade === 'foiled' ? 'foiled' : m.grade);
           if (m.combo && m.combo >= 3 && m.combo % 3 === 0) this.audio.sfx('combo');
@@ -526,26 +534,26 @@ class App {
         case 'trip':
           R.shake(Math.min(1.2, m.mw / 800));
           R.flash(T.crit, 0.18);
-          R.popup(`−${fmtInt(m.mw)} MW`, T.crit, false, m.label || 'Trip');
+          R.popup(`−${fmtInt(m.mw)} MW`, T.crit, false, m.label || N_('Trip'));
           if (navigator.vibrate && s.vibrate) navigator.vibrate([30, 40, 60]);
           break;
         case 'surprise': R.shake(0.6); break;
         case 'shed':
           R.flash(T.crit, 0.3);
-          R.popup('LOAD SHED', T.crit, true, `${fmtInt(m.mw)} MW of customers dark`);
+          R.popup(N_('LOAD SHED'), T.crit, true, { text: N_('{mw} MW of customers dark'), p: { mw: fmtInt(m.mw) } });
           break;
-        case 'nearMiss': R.popup('NEAR MISS', T.warn, true, `${m.f.toFixed(2)} Hz`); break;
-        case 'ransom': R.flash(T.crit, 0.25); R.popup('RANSOMWARE', T.crit, true, 'A control panel is encrypted'); break;
+        case 'nearMiss': R.popup(N_('NEAR MISS'), T.warn, true, `${fmtDec(m.f, 2)} Hz`); break;
+        case 'ransom': R.flash(T.crit, 0.25); R.popup(N_('RANSOMWARE'), T.crit, true, N_('A control panel is encrypted')); break;
         case 'fire': R.burst(c.x, c.y, T.accent, 18, 0.8); break;
         case 'bossAttack':
           R.shake(0.9);
           R.flash(sim.boss ? sim.boss.color : T.crit, 0.3);
           this.audio.sfx('boss');
-          R.popup(m.label || 'BOSS ATTACK', sim.boss ? sim.boss.color : T.crit, true, '');
+          R.popup(m.label || N_('BOSS ATTACK'), sim.boss ? sim.boss.color : T.crit, true, '');
           break;
         case 'bossHit': this.audio.sfx('bossHit'); break;
         case 'bossPhase':
-          this.ui.banner(`${sim.boss.name}`, `Phase ${m.phase}`, sim.boss.color);
+          this.ui.banner(t(sim.boss.name), t('Phase {n}', { n: m.phase }), sim.boss.color);
           this.audio.sfx('boss');
           break;
         case 'bossDefeated':
@@ -553,7 +561,7 @@ class App {
           R.shake(1.5);
           R.flash('#ffffff', 0.6);
           R.burst(c.x, c.y, sim.boss.color, 120, 2);
-          this.ui.banner(`${m.name} defeated`, '', sim.boss.color);
+          this.ui.banner(t('{name} defeated', { name: t(m.name) }), '', sim.boss.color);
           break;
         case 'win':
           this.audio.sfx('victory');
@@ -588,7 +596,7 @@ const app = new App();
 window.addEventListener('DOMContentLoaded', () => {
   app.boot().catch((e) => {
     console.error(e);
-    const t = document.querySelector('#boot .boot-text');
-    if (t) t.textContent = `Could not start: ${e.message}`;
+    const el = document.querySelector('#boot .boot-text');
+    if (el) el.textContent = t('Could not start: {error}', { error: e.message });
   });
 });

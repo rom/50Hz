@@ -1,7 +1,9 @@
 // Canvas renderer: the control room. Draws at the screen's frame rate and
 // smooths the needle with spring physics on top of the 20 Hz simulation.
 
-import { clamp, lerp, rng, fmtClock, fmtInt, fmtMoney, interp } from './util.js';
+import { clamp, lerp, rng, fmtClock, fmtDec, fmtInt, fmtMoney, interp } from './util.js';
+import { t as tr } from './i18n.js';
+import { say } from './text.js';
 import { theme } from './themes.js';
 import { drawIcon, drawWeather, drawBoss, hexA } from './icons.js';
 import { F0 } from './sim.js';
@@ -412,8 +414,8 @@ export class Renderer {
     shadowText(c, fmtClock(sim.timeOfDay()), x + pad, y + pad * 0.8, hexA(T.accent, 0.8), 12 * u);
     c.font = `600 ${12 * u}px ${FONT}`;
     c.fillStyle = 'rgba(255,255,255,0.75)';
-    c.fillText(`${sim.level.id}. ${sim.level.name.toUpperCase()}`, x + pad, y + pad * 0.8 + clockSize * 1.1);
-    if (!this.portrait) c.fillText(`${sim.level.date} · ${sim.level.weather.tempC}°C`, x + pad, y + pad * 0.8 + clockSize * 1.1 + 16 * u);
+    c.fillText(`${sim.level.id}. ${tr(sim.level.name).toUpperCase()}`, x + pad, y + pad * 0.8 + clockSize * 1.1);
+    if (!this.portrait) c.fillText(`${tr(sim.level.date)} · ${sim.level.weather.tempC}°C`, x + pad, y + pad * 0.8 + clockSize * 1.1 + 16 * u);
     // progress
     const pw = (this.portrait ? 120 : 220) * u;
     const py = y + pad * 0.8 + clockSize * 1.1 + (this.portrait ? 16 : 34) * u;
@@ -430,26 +432,27 @@ export class Renderer {
     shadowText(c, fmtInt(live), x + w / 2, y + pad * 0.8, 'rgba(0,0,0,0.6)', 6 * u);
     c.font = `600 ${11 * u}px ${FONT}`;
     c.fillStyle = 'rgba(255,255,255,0.7)';
-    c.fillText(view.lives != null ? `SCORE · ${'◆'.repeat(view.lives)}${'◇'.repeat(Math.max(0, (view.maxLives || 3) - view.lives))}` : 'SCORE', x + w / 2, y + pad * 0.8 + scoreSize * 1.05);
+    c.fillText(view.lives != null ? `${tr('SCORE')} · ${'◆'.repeat(view.lives)}${'◇'.repeat(Math.max(0, (view.maxLives || 3) - view.lives))}` : tr('SCORE'), x + w / 2, y + pad * 0.8 + scoreSize * 1.05);
     const combo = sim.stats.combo;
     if (combo > 1) {
       const pulse = 1 + 0.08 * Math.sin(this.time * 8);
       c.font = `900 ${16 * u * pulse}px ${FONT_D}`;
       c.fillStyle = T.accent2;
-      shadowText(c, `COMBO ×${combo}`, x + w / 2, y + pad * 0.8 + scoreSize * 1.05 + 15 * u, hexA(T.accent2, 0.8), 10 * u);
+      shadowText(c, tr('COMBO ×{n}', { n: combo }), x + w / 2, y + pad * 0.8 + scoreSize * 1.05 + 15 * u, hexA(T.accent2, 0.8), 10 * u);
     }
     // right: weather, money, pause
     c.textAlign = 'right';
     const bsz = 40 * u;
-    const bx = w - pad - bsz, by = y + pad * 0.7;
-    this.#button(c, T, { x: bx, y: by, w: bsz, h: bsz }, '', { id: 'pause', icon: 'pause' });
+    // behind a menu the corner belongs to the language flags
+    const bx = w - pad - bsz - (view.menu ? 90 : 0), by = y + pad * 0.7;
+    if (!view.menu) this.#button(c, T, { x: bx, y: by, w: bsz, h: bsz }, '', { id: 'pause', icon: 'pause' });
     if (!this.portrait || this.W > 500) {
       drawWeather(c, sim.level.weather.icon, bx - 34 * u, by + bsz / 2, 14 * u, '#fff', this.time);
       c.font = `600 ${11 * u}px ${FONT}`;
       c.fillStyle = 'rgba(255,255,255,0.8)';
       c.textBaseline = 'middle';
-      c.fillText(sim.level.weather.text, bx - 56 * u, by + bsz / 2 - 8 * u);
-      c.fillText(`${sim.level.weather.wind} m/s`, bx - 56 * u, by + bsz / 2 + 8 * u);
+      c.fillText(tr(sim.level.weather.text), bx - 56 * u, by + bsz / 2 - 8 * u);
+      c.fillText(`${fmtDec(sim.level.weather.wind)} m/s`, bx - 56 * u, by + bsz / 2 + 8 * u);
     }
     // boss bar
     if (sim.boss) this.#bossBar(c, T, sim, L);
@@ -483,7 +486,7 @@ export class Renderer {
     c.textAlign = 'center';
     c.textBaseline = 'bottom';
     c.fillStyle = b.color;
-    shadowText(c, `${b.name.toUpperCase()} · ${b.title.toUpperCase()}${b.mega ? ' · PHASE ' + b.phase : ''}`, this.W / 2, y - 4 * u, 'rgba(0,0,0,0.8)', 6 * u);
+    shadowText(c, `${tr(b.name).toUpperCase()} · ${tr(b.title).toUpperCase()}${b.mega ? ' · ' + tr('PHASE {n}', { n: b.phase }) : ''}`, this.W / 2, y - 4 * u, 'rgba(0,0,0,0.8)', 6 * u);
     c.restore();
   }
 
@@ -573,7 +576,7 @@ export class Renderer {
       const a = angleOf(f);
       const rr = R * 0.7;
       c.fillStyle = f === 50 ? T.accent : hexA(T.text, 0.75);
-      c.fillText(f % 1 === 0 ? f.toFixed(0) : f.toFixed(1), cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+      c.fillText(fmtDec(f), cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
     }
 
     // RoCoF arc
@@ -593,7 +596,7 @@ export class Renderer {
       c.stroke();
       c.font = `600 ${Math.max(8, R * 0.05)}px ${FONT}`;
       c.fillStyle = hexA(T.text, 0.6);
-      c.fillText(`RoCoF ${sim.rocof >= 0 ? '+' : ''}${sim.rocof.toFixed(2)} Hz/s`, cx, cy - rr - 10 * u);
+      c.fillText(`RoCoF ${sim.rocof >= 0 ? '+' : ''}${fmtDec(sim.rocof, 2)} Hz/s`, cx, cy - rr - 10 * u);
     }
 
     // ghost needle
@@ -651,19 +654,19 @@ export class Renderer {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = zc;
-    let txt = Number.isFinite(f) ? f.toFixed(2) : 'NO DATA';
+    let txt = Number.isFinite(f) ? fmtDec(f, 2) : tr('NO DATA');
     if (!Number.isFinite(f) && Math.sin(this.time * 8) < 0) txt = '';
     shadowText(c, txt, cx, ry, hexA(zc, 0.8), 18 * u);
     c.font = `700 ${R * 0.075}px ${FONT_D}`;
     c.fillStyle = hexA(T.text, 0.7);
-    const zoneName = ['STABLE', 'ALERT', 'WARNING', 'EMERGENCY'][z];
+    const zoneName = [tr('STABLE'), tr('ALERT'), tr('WARNING'), tr('EMERGENCY')][z];
     c.fillText(`Hz · ${zoneName}`, cx, ry + R * 0.19);
     if (sim.shed > 1) {
       c.fillStyle = T.crit;
-      c.fillText(`SHEDDING ${fmtInt(sim.shed)} MW`, cx, ry + R * 0.3);
+      c.fillText(tr('SHEDDING {mw} MW', { mw: fmtInt(sim.shed) }), cx, ry + R * 0.3);
     } else if (view.ff) {
       c.fillStyle = T.accent2;
-      c.fillText('▶▶ FAST FORWARD', cx, ry + R * 0.3);
+      c.fillText('▶▶ ' + tr('FAST FORWARD'), cx, ry + R * 0.3);
     }
     // boss emblem
     if (sim.boss) {
@@ -805,7 +808,7 @@ export class Renderer {
       c.fillStyle = col;
       c.textAlign = 'left';
       const sign = e.kind === 'trip' || e.kind === 'breaker' ? '−' : (e.kind === 'wind' || e.kind === 'solar') ? (e.mw < 0 ? '−' : '+') : e.mw < 0 ? '−' : '+';
-      const lbl = e.mw ? `${e.label} ${sign}${fmtInt(Math.abs(e.mw))}` : e.label;
+      const lbl = e.mw ? `${tr(e.label)} ${sign}${fmtInt(Math.abs(e.mw))}` : tr(e.label);
       c.fillText(lbl, xx + 20 * u, ny - 9 * u);
       if (e.fake && sim.forecastDistrusted) { c.strokeStyle = T.crit; c.beginPath(); c.moveTo(xx, ny); c.lineTo(xx + width, ny + nh); c.stroke(); }
       c.globalAlpha = 1;
@@ -820,12 +823,12 @@ export class Renderer {
     c.font = `800 ${10 * u}px ${FONT_D}`;
     c.fillStyle = T.accent;
     c.textAlign = 'center';
-    c.fillText('NOW', nowX, y + 9 * u);
+    c.fillText(tr('NOW'), nowX, y + 9 * u);
     // legend
     c.textAlign = 'left';
     c.font = `600 ${10 * u}px ${FONT}`;
     c.fillStyle = sim.forecastDistrusted ? T.crit : hexA(T.text, 0.55);
-    c.fillText(sim.forecastDistrusted ? 'FORECAST MARKED UNRELIABLE' : 'PAST · FORECAST →', x + 8 * u, y + 9 * u);
+    c.fillText(sim.forecastDistrusted ? tr('FORECAST MARKED UNRELIABLE') : tr('PAST · FORECAST →'), x + 8 * u, y + 9 * u);
     if (sim.forecastDistrusted) { c.fillStyle = hexA(T.crit, 0.08); c.fillRect(nowX, y, x + w - nowX, h); }
     c.restore();
   }
@@ -867,10 +870,15 @@ export class Renderer {
       c.textAlign = 'left';
       c.font = `700 ${12.5 * u}px ${FONT_D}`;
       c.fillStyle = T.text;
-      const nm = rc.w < 170 * u ? r.short : r.name.toUpperCase();
+      let nm = tr(r.name).toUpperCase();
+      const nw = c.measureText(nm).width;
+      const st = statusOf(sim, r);
+      c.font = `700 ${9 * u}px ${FONT}`;
+      const room = rc.w - pad * 2 - 66 * u - c.measureText(st.text).width; // between the icon and the status
+      c.font = `700 ${12.5 * u}px ${FONT_D}`;
+      if (rc.w < 170 * u || nw > room) nm = tr(r.short);
       c.fillText(nm, rc.x + pad + 48 * u, rc.y + pad + 9.5 * u);
       // status light
-      const st = statusOf(sim, r);
       c.fillStyle = st.color(T);
       c.beginPath();
       c.arc(rc.x + rc.w - pad - 5 * u, rc.y + pad + 9 * u, 4.5 * u, 0, P * 2);
@@ -889,19 +897,19 @@ export class Renderer {
       const vw = c.measureText(`${fmtInt(r.reported)}`).width;
       c.font = `600 ${10 * u}px ${FONT}`;
       c.fillStyle = hexA(T.text, 0.6);
-      c.fillText(r.kind === 'inertia' ? 'MW virtual' : 'MW', rc.x + pad + vw + 4 * u, vy + 2 * u);
+      c.fillText(r.kind === 'inertia' ? tr('MW virtual') : 'MW', rc.x + pad + vw + 4 * u, vy + 2 * u);
       // set point / armed text
       c.textAlign = 'right';
       if (r.armed) {
         c.fillStyle = Math.sin(this.time * 8) > 0 ? T.accent2 : hexA(T.accent2, 0.6);
         c.font = `800 ${10 * u}px ${FONT_D}`;
-        c.fillText(`ARMED → ${fmtInt(r.armed.target)}`, rc.x + rc.w - pad, vy);
+        c.fillText(tr('ARMED → {mw}', { mw: fmtInt(r.armed.target) }), rc.x + rc.w - pad, vy);
       } else if (r.kind === 'renewable') {
         c.fillStyle = hexA(T.text, 0.6);
-        c.fillText(`avail ${fmtInt(r.avail)}`, rc.x + rc.w - pad, vy);
+        c.fillText(tr('avail {mw}', { mw: fmtInt(r.avail) }), rc.x + rc.w - pad, vy);
       } else {
         c.fillStyle = hexA(T.text, 0.6);
-        c.fillText(`set ${fmtInt(r.set)}`, rc.x + rc.w - pad, vy);
+        c.fillText(tr('set {mw}', { mw: fmtInt(r.set) }), rc.x + rc.w - pad, vy);
       }
       // slider
       const sx = rc.x + pad, sw = rc.w - pad * 2;
@@ -950,7 +958,7 @@ export class Renderer {
         let foot = '';
         if (r.energyMax > 0) {
           const e = r.energy / r.energyMax;
-          const label = r.id === 'dr' ? 'goodwill' : r.id === 'hydro' ? 'reservoir' : r.id === 'pumped' ? 'upper basin' : 'charge';
+          const label = r.id === 'dr' ? tr('goodwill') : r.id === 'hydro' ? tr('reservoir') : r.id === 'pumped' ? tr('upper basin') : tr('charge');
           foot = `${label} ${Math.round(e * 100)}%`;
           const bw2 = sw * 0.4;
           c.fillStyle = hexA(T.text, 0.1);
@@ -959,14 +967,14 @@ export class Renderer {
           c.fillRect(sx + sw - bw2, sy + sh + 5 * u, bw2 * e, 4 * u);
           c.fillStyle = hexA(T.text, 0.55);
         } else if (r.id === 'gas') {
-          foot = r.state === 'starting' ? `lighting… ${Math.max(0, r.timer - sim.t).toFixed(1)} s` : r.state === 'cold' ? 'cold · 8 s to light' : 'running';
+          foot = r.state === 'starting' ? tr('lighting… {n} s', { n: fmtDec(Math.max(0, r.timer - sim.t), 1) }) : r.state === 'cold' ? tr('cold · 8 s to light') : tr('running');
         } else if (r.id === 'import') {
-          foot = `€${Math.round(r.def.price * sim.priceFactor)}/MWh${sim.priceFactor > 1 ? ' ▲' : ''}`;
+          foot = `${tr('€{n}/MWh', { n: Math.round(r.def.price * sim.priceFactor) })}${sim.priceFactor > 1 ? ' ▲' : ''}`;
         } else if (r.kind === 'renewable') {
-          foot = r.out < r.avail - 5 ? `curtailing ${fmtInt(r.avail - r.out)}` : 'no curtailment';
+          foot = r.out < r.avail - 5 ? tr('curtailing {mw}', { mw: fmtInt(r.avail - r.out) }) : tr('no curtailment');
         } else if (r.id === 'synth') {
-          foot = r.out > 0 ? `+${fmtInt(r.out * 20)} MW·s inertia` : 'off';
-        } else foot = r.def.catch.split(/[.;]/)[0];
+          foot = r.out > 0 ? tr('+{n} MW·s inertia', { n: fmtInt(r.out * 20) }) : tr('off');
+        } else foot = tr(r.def.catch).split(/[.;]/)[0];
         c.fillText(foot, sx, sy + sh + 9 * u);
       }
       // overlays
@@ -978,15 +986,15 @@ export class Renderer {
         c.font = `800 ${11 * u}px ${FONT_D}`;
         c.fillStyle = T.crit;
         c.textAlign = 'center';
-        c.fillText('ENCRYPTED', rc.x + rc.w / 2, rc.y + rc.h / 2 + 14 * u);
+        c.fillText(tr('ENCRYPTED'), rc.x + rc.w / 2, rc.y + rc.h / 2 + 14 * u);
         c.font = `600 ${9 * u}px ${FONT}`;
-        c.fillText(`pay 40 BTC in ${Math.max(0, Math.round(60 - (sim.t % 60)))} s`, rc.x + rc.w / 2, rc.y + rc.h / 2 + 28 * u);
+        c.fillText(tr('pay 40 BTC in {n} s', { n: Math.max(0, Math.round(60 - (sim.t % 60))) }), rc.x + rc.w / 2, rc.y + rc.h / 2 + 28 * u);
       }
       if (r.isNew && sim.t < 20) {
         c.font = `800 ${9 * u}px ${FONT_D}`;
         c.fillStyle = T.accent2;
         c.textAlign = 'right';
-        c.fillText('NEW', rc.x + rc.w - pad, rc.y + rc.h - pad * 0.4);
+        c.fillText(tr('NEW'), rc.x + rc.w - pad, rc.y + rc.h - pad * 0.4);
       }
       c.restore();
       this.hits.push({ ...rc, type: 'card', i, slider: { x: sx, w: sw, y: sy - 14 * u, h: sh + 28 * u, lo, hi } });
@@ -998,12 +1006,12 @@ export class Renderer {
   #actions(c, T, sim, L, view) {
     const { x, y, w, h } = L.actions;
     const btns = [
-      { id: 'arm', label: 'ARM', key: view.keys?.arm },
-      { id: 'fire', label: 'FIRE', key: view.keys?.fire, hot: sim.controls.some((r) => r.armed) },
-      { id: 'zero', label: 'HAND BACK', key: view.keys?.zero },
-      { id: 'max', label: 'FULL', key: view.keys?.max },
+      { id: 'arm', label: tr('ARM'), key: view.keys?.arm },
+      { id: 'fire', label: tr('FIRE'), key: view.keys?.fire, hot: sim.controls.some((r) => r.armed) },
+      { id: 'zero', label: tr('HAND BACK'), key: view.keys?.zero },
+      { id: 'max', label: tr('FULL'), key: view.keys?.max },
     ];
-    if (sim.level.security) btns.push({ id: 'security', label: 'SECURITY', key: view.keys?.security, hot: sim.activeAttacks().length > 0 && Math.sin(this.time * 6) > 0 });
+    if (sim.level.security) btns.push({ id: 'security', label: tr('SECURITY'), key: view.keys?.security, hot: sim.activeAttacks().length > 0 && Math.sin(this.time * 6) > 0 });
     btns.push({ id: 'ff', label: '▶▶', key: view.keys?.ff, on: view.ff });
     const gap = 8 * this.u;
     const bw = Math.min(150 * this.u, (w - gap * (btns.length - 1)) / btns.length);
@@ -1081,7 +1089,7 @@ export class Renderer {
     c.fillStyle = hexA(T.text, 0.6);
     c.textAlign = 'left';
     c.textBaseline = 'top';
-    c.fillText('BALANCE', x, y);
+    c.fillText(tr('BALANCE'), x, y);
     const gen = sim.gen, load = sim.load;
     const maxv = Math.max(gen, load) * 1.02;
     const minv = Math.min(gen, load) * 0.9;
@@ -1101,8 +1109,8 @@ export class Renderer {
       c.textAlign = 'center';
       c.fillText(label, xx + bw / 2, by + bh + 4 * u);
     };
-    draw(bx, gen, T.accent, 'GEN');
-    draw(bx + bw + 6 * u, load, T.accent2, 'LOAD');
+    draw(bx, gen, T.accent, tr('GEN'));
+    draw(bx + bw + 6 * u, load, T.accent2, tr('LOAD'));
     // numbers
     const tx = bx + bw * 2 + 18 * u;
     c.textAlign = 'left';
@@ -1118,8 +1126,8 @@ export class Renderer {
     c.fillText(`${imb >= 0 ? '+' : '−'}${fmtInt(Math.abs(imb))}`, tx, by + 54 * u);
     c.font = `600 ${9 * u}px ${FONT}`;
     c.fillStyle = hexA(T.text, 0.55);
-    c.fillText('MW imbalance', tx, by + 78 * u);
-    c.fillText(`inertia ${fmtInt(sim.E / 1000)} GW·s`, tx, by + 92 * u);
+    c.fillText(tr('MW imbalance'), tx, by + 78 * u);
+    c.fillText(tr('inertia {n} GW·s', { n: fmtInt(sim.E / 1000) }), tx, by + 92 * u);
   }
 
   #reserves(c, T, sim, x, y, w, h) {
@@ -1128,7 +1136,7 @@ export class Renderer {
     c.fillStyle = hexA(T.text, 0.6);
     c.textAlign = 'left';
     c.textBaseline = 'top';
-    c.fillText('AUTO RESERVE (FCR)', x, y);
+    c.fillText(tr('AUTO RESERVE (FCR)'), x, y);
     const by = y + 18 * u, bh = 9 * u;
     c.fillStyle = hexA(T.text, 0.08);
     c.fillRect(x, by, w, bh);
@@ -1138,7 +1146,7 @@ export class Renderer {
     c.fillStyle = hexA(T.text, 0.6);
     c.fillRect(x + w / 2 - 1, by - 2, 2, bh + 4);
     c.font = `600 ${9.5 * u}px ${FONT}`;
-    c.fillText(`${sim.fcr >= 0 ? '+' : ''}${fmtInt(sim.fcr)} of ±${fmtInt(sim.fcrCap)} MW in use`, x, by + bh + 5 * u);
+    c.fillText(tr('{mw} of ±{max} MW in use', { mw: (sim.fcr >= 0 ? '+' : '') + fmtInt(sim.fcr), max: fmtInt(sim.fcrCap) }), x, by + bh + 5 * u);
     // money
     const budget = sim.level.goals.budget * sim.diff.budget;
     c.textAlign = 'right';
@@ -1146,7 +1154,7 @@ export class Renderer {
     c.fillText(`${fmtMoney(sim.stats.cost)} / ${fmtMoney(budget)}  ·  ${sim.stats.co2.toFixed(0)} t CO₂`, x + w, by + bh + 20 * u);
     c.textAlign = 'left';
     c.fillStyle = hexA(T.text, 0.6);
-    c.fillText(`Green ${Math.round((sim.stats.green / Math.max(1, sim.stats.time)) * 100)}%`, x, by + bh + 20 * u);
+    c.fillText(tr('Green {n}%', { n: Math.round((sim.stats.green / Math.max(1, sim.stats.time)) * 100) }), x, by + bh + 20 * u);
   }
 
   #sensorStrip(c, T, sim, x, y, w, h) {
@@ -1155,7 +1163,7 @@ export class Renderer {
     c.fillStyle = sim.activeAttacks().length && Math.sin(this.time * 6) > 0 ? T.crit : hexA(T.text, 0.6);
     c.textAlign = 'left';
     c.textBaseline = 'top';
-    c.fillText(`SENSORS · ${sim.trusted}/5 TRUSTED`, x, y);
+    c.fillText(tr('SENSORS · {n}/5 TRUSTED', { n: sim.trusted }), x, y);
     const n = sim.sensors.length;
     const sw = (w - (n - 1) * 5 * u) / n;
     sim.sensors.forEach((s, i) => {
@@ -1169,10 +1177,10 @@ export class Renderer {
       c.font = `700 ${9 * u}px ${FONT}`;
       c.fillStyle = s.trusted ? T.text : T.crit;
       c.textAlign = 'center';
-      c.fillText(s.value.toFixed(2), sx + sw / 2, sy + sh * 0.52);
+      c.fillText(fmtDec(s.value, 2), sx + sw / 2, sy + sh * 0.52);
       c.font = `600 ${8 * u}px ${FONT}`;
       c.fillStyle = hexA(T.text, 0.55);
-      c.fillText(s.trusted ? s.name.slice(0, 6) : 'UNTRUSTED', sx + sw / 2, sy + 3 * u);
+      c.fillText(s.trusted ? s.name.slice(0, 6) : tr('UNTRUSTED'), sx + sw / 2, sy + 3 * u);
       this.hits.push({ x: sx, y: sy, w: sw, h: sh, type: 'sensor', i });
     });
   }
@@ -1183,7 +1191,7 @@ export class Renderer {
     c.fillStyle = hexA(T.text, 0.6);
     c.textAlign = 'left';
     c.textBaseline = 'top';
-    c.fillText('RADIO', x, y);
+    c.fillText(tr('RADIO'), x, y);
     let yy = y + 18 * u;
     c.font = `500 ${11.5 * u}px ${FONT}`;
     for (const m of this.radio) {
@@ -1192,11 +1200,11 @@ export class Renderer {
       c.globalAlpha = a;
       c.fillStyle = whoColor(T, m.who);
       c.font = `800 ${10 * u}px ${FONT}`;
-      c.fillText(m.who.toUpperCase(), x, yy);
+      c.fillText(tr(m.who).toUpperCase(), x, yy);
       yy += 13 * u;
       c.font = `500 ${11.5 * u}px ${FONT}`;
       c.fillStyle = T.text;
-      const lines = wrap(c, m.text, w);
+      const lines = wrap(c, say(m.text), w);
       for (const ln of lines) {
         if (yy > y + h - 12 * u) break;
         c.fillText(ln, x, yy);
@@ -1232,7 +1240,7 @@ export class Renderer {
         c.fillStyle = Math.abs(s.value - F0) <= sim.green ? T.good : T.warn;
         c.font = `700 ${8 * u}px ${FONT}`;
         c.textAlign = 'center';
-        c.fillText(s.value.toFixed(1), sx + sw / 2, sy + 4 * u);
+        c.fillText(fmtDec(s.value, 1), sx + sw / 2, sy + 4 * u);
         c.fillStyle = hexA(T.text, 0.55);
         c.fillText(s.trusted ? s.name.slice(0, 3) : '✕', sx + sw / 2, sy + 18 * u);
         this.hits.push({ x: sx, y: sy, w: sw, h: h - pad * 2, type: 'sensor', i });
@@ -1244,10 +1252,10 @@ export class Renderer {
       const rx = sim.level.security ? x + w * 0.32 + 5 * 34 * u + 4 * u : x + w * 0.38;
       c.font = `800 ${9 * u}px ${FONT}`;
       c.fillStyle = whoColor(T, m.who);
-      c.fillText(m.who.toUpperCase(), rx, y + pad);
+      c.fillText(tr(m.who).toUpperCase(), rx, y + pad);
       c.font = `500 ${10 * u}px ${FONT}`;
       c.fillStyle = T.text;
-      const lines = wrap(c, m.text, x + w - rx - pad);
+      const lines = wrap(c, say(m.text), x + w - rx - pad);
       lines.slice(0, 2).forEach((ln, i) => c.fillText(ln, rx, y + pad + 12 * u + i * 12 * u));
     }
   }
@@ -1267,10 +1275,10 @@ export class Renderer {
     c.fillStyle = T.crit;
     c.textAlign = 'left';
     c.textBaseline = 'top';
-    c.fillText('SECURITY OPERATIONS', x + pad, y + pad);
+    c.fillText(tr('SECURITY OPERATIONS'), x + pad, y + pad);
     c.font = `500 ${11 * u}px ${FONT}`;
     c.fillStyle = hexA(T.text, 0.7);
-    c.fillText('Compare the sensors. The hum and the balance bar come from separate paths.', x + pad, y + pad + 26 * u);
+    c.fillText(tr('Compare the sensors. The hum and the balance bar come from separate paths.'), x + pad, y + pad + 26 * u);
     // sensors
     const items = [];
     const n = sim.sensors.length;
@@ -1296,20 +1304,20 @@ export class Renderer {
       c.font = `800 ${12 * u}px ${FONT_D}`;
       c.textAlign = 'center';
       c.fillStyle = T.text;
-      c.fillText(s.value.toFixed(2), gx, gy + 8 * u);
+      c.fillText(fmtDec(s.value, 2), gx, gy + 8 * u);
       c.font = `700 ${10 * u}px ${FONT}`;
       c.fillText(s.name, gx, sy + 8 * u);
       c.fillStyle = s.trusted ? T.good : T.crit;
-      c.fillText(s.trusted ? `${i + 1} · TRUSTED` : `${i + 1} · UNTRUSTED`, gx, sy + sh - 18 * u);
+      c.fillText(s.trusted ? `${i + 1} · ${tr('TRUSTED')}` : `${i + 1} · ${tr('UNTRUSTED')}`, gx, sy + sh - 18 * u);
       this.hits.push({ x: sx, y: sy, w: sw, h: sh, type: 'sensor', i });
       items.push('s' + i);
     });
     // countermeasures
     const acts = [
-      ['block', 'BLOCK BOTNET', 'Take the region running the swarm offline'],
-      ['manual', 'MANUAL MODE', 'Fake telemetry or encrypted panels: run plants by hand'],
-      ['cutoff', 'CUT REMOTE ACCESS', 'Breakers opening by themselves: isolate the substation'],
-      ['distrust', 'DISTRUST FORECAST', 'The lane disagrees with calendar and weather'],
+      ['block', tr('BLOCK BOTNET'), tr('Take the region running the swarm offline')],
+      ['manual', tr('MANUAL MODE'), tr('Fake telemetry or encrypted panels: run plants by hand')],
+      ['cutoff', tr('CUT REMOTE ACCESS'), tr('Breakers opening by themselves: isolate the substation')],
+      ['distrust', tr('DISTRUST FORECAST'), tr('The lane disagrees with calendar and weather')],
     ];
     const ay = sy + sh + 16 * u;
     const aw = (w - pad * 2 - 8 * u) / 2, ah = (y + h - pad - ay - 8 * u) / 2;
@@ -1412,11 +1420,12 @@ export class Renderer {
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillStyle = p.color;
-      shadowText(c, p.text, 0, 0, hexA(p.color, 0.9), 18 * this.u);
-      if (p.sub) {
+      shadowText(c, say(p.text), 0, 0, hexA(p.color, 0.9), 18 * this.u);
+      const sub = typeof p.sub === 'function' ? p.sub() : say(p.sub);
+      if (sub) {
         c.font = `700 ${12 * this.u}px ${FONT}`;
         c.fillStyle = '#fff';
-        c.fillText(p.sub, 0, (p.big ? 28 : 22) * this.u);
+        c.fillText(sub, 0, (p.big ? 28 : 22) * this.u);
       }
       c.restore();
       k++;
@@ -1493,8 +1502,8 @@ export class Renderer {
     c.shadowBlur = 0;
     c.fillStyle = hexA(T.text, 0.6);
     c.font = `600 10px ${FONT}`;
-    c.fillText(`${hi.toFixed(1)} Hz`, 4, 12);
-    c.fillText(`${lo.toFixed(1)} Hz`, 4, h - 4);
+    c.fillText(`${fmtDec(hi, 1)} Hz`, 4, 12);
+    c.fillText(`${fmtDec(lo, 1)} Hz`, 4, h - 4);
   }
 }
 
@@ -1507,20 +1516,20 @@ function sliderValue(s, x) {
 
 function statusOf(sim, r) {
   const ok = (T) => T.good, warn = (T) => T.warn, bad = (T) => T.crit, dim = (T) => T.dim;
-  if (r.ransom) return { text: 'LOCKED', color: bad, blink: true };
-  if (r.id === 'import' && r.refused) return { text: 'REFUSED', color: bad, blink: true };
-  if (r.lost > 0) return { text: 'TRIPPED', color: bad, blink: true };
-  if (r.state === 'empty') return { text: 'EMPTY', color: bad };
-  if (r.state === 'optout') return { text: 'OPT-OUT', color: bad };
-  if (r.manual) return { text: 'MANUAL', color: warn };
-  if (r.armed) return { text: 'ARMED', color: warn, blink: true };
+  if (r.ransom) return { text: tr('LOCKED'), color: bad, blink: true };
+  if (r.id === 'import' && r.refused) return { text: tr('REFUSED'), color: bad, blink: true };
+  if (r.lost > 0) return { text: tr('TRIPPED'), color: bad, blink: true };
+  if (r.state === 'empty') return { text: tr('EMPTY'), color: bad };
+  if (r.state === 'optout') return { text: tr('OPT-OUT'), color: bad };
+  if (r.manual) return { text: tr('MANUAL'), color: warn };
+  if (r.armed) return { text: tr('ARMED'), color: warn, blink: true };
   if (r.id === 'gas') {
-    if (r.state === 'cold') return { text: 'COLD', color: dim };
-    if (r.state === 'starting') return { text: 'IGNITION', color: warn, blink: true };
+    if (r.state === 'cold') return { text: tr('COLD'), color: dim };
+    if (r.state === 'starting') return { text: tr('IGNITION'), color: warn, blink: true };
   }
-  if (r.state === 'ramping') return { text: 'RAMPING', color: warn };
-  if (r.state === 'curtailed') return { text: 'CURTAILED', color: warn };
-  return { text: 'READY', color: ok };
+  if (r.state === 'ramping') return { text: tr('RAMPING'), color: warn };
+  if (r.state === 'curtailed') return { text: tr('CURTAILED'), color: warn };
+  return { text: tr('READY'), color: ok };
 }
 
 function laneColor(T, e) {

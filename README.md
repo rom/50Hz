@@ -21,6 +21,8 @@ sensors and four bosses, ending with the Black Swan.
   effects, and the hum of the grid itself
 * Keyboard (fully rebindable), **gamepad** and **touch**; responsive from
   phones to **4K TVs**
+* **English and Swedish**: follows the browser, or pick a flag in the top right
+  corner
 * A single static Go binary with the web client embedded; configure
   everything by flags, environment or a JSON file
 * Hardened for Linux: Landlock, seccomp, capabilities, no_new_privs,
